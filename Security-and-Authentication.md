@@ -1,45 +1,28 @@
 # Security & Authentication
 
-WebNook is built for trusted self-hosted communities and applies layered backend and frontend protections by default.
+WebNook is designed for private friend-group and community self-hosting with layered defense-in-depth protections.
 
 | Login, Passkeys & Recovery (`/login`) | Account Settings & Release Verification |
 | :---: | :---: |
 | ![Login & Passkey Authentication](images/auth-login.png) | ![Account Settings About WebNook Modal](images/settings-about.png) |
 
----
 
-## Defense-in-Depth Request & Media Pipeline
+## Authentication, Sessions & Recovery
 
-```mermaid
-flowchart LR
-  Req["Incoming HTTP / WS Request"] --> RL["Per-IP Rate Limiters (Auth & Reset)"]
-  RL --> Auth["Header / Cookie JWT Verification (No ?token= Queries)"]
-  Auth --> Disabled{"is_disabled?"}
-  Disabled -->|"1"| Block403["Reject 403 ACCOUNT_DISABLED"]
-  Disabled -->|"0"| Legal{"Legal Version Match?"}
-  Legal -->|"Outdated"| Terms403["Reject 403 TERMS_ACCEPTANCE_REQUIRED"]
-  Legal -->|"Current"| Guards["Handler Security Guards"]
-  Guards --> XSS["HTML / CSS / URL Sanitizers"]
-  Guards --> SSRF["External Fetch SSRF & Size Guards"]
-  Guards --> Upload["Multer Extension + MIME Allowlist + Media ACL"]
-  Guards --> Archive["tar Pre-Validation (Reject Traversal & Symlinks)"]
-```
+- **HttpOnly Cookie Sessions & Server-Side Revocation:** Logins and registrations mint `HttpOnly`, `SameSite=Lax` JWT session cookies (`HS256`, backed by a persistent 64-byte secret in `DATA_DIR/.jwt_secret`) without exposing raw tokens to client JavaScript. Every login records a unique `jti` in `user_sessions` and checks per-user `token_version`. Users can view and revoke individual devices under **Account → Active Sessions & Devices**, immediately invalidating revoked cookies and disconnecting targeted SSE streams (`/api/events`).
+- **CSRF & Content Security Policy (CSP):** Mutating API requests authenticated via cookies enforce strict `Origin` / `Referer` matching against allowed origins, and global `Content-Security-Policy` headers restrict `script-src 'self'` (zero inline script execution) and whitelist trusted embed origins only.
+- **Passkeys (WebAuthn / FIDO2):** Hardware keys and platform biometrics (`FaceID`, `TouchID`, `Windows Hello`) authenticate against configured `RP_ID` / `ORIGIN` or validated forwarded host headers, with bounded challenge TTL expiry (5 minutes). Registering or removing a passkey requires current password (and active TOTP if enabled) re-authentication.
+- **TOTP 2FA:** Configure authenticator codes under **Account Settings**. Rotating an existing secret or disabling TOTP 2FA (`POST /api/mfa/totp/disable`) requires **both** the account password and a valid current 6-digit authenticator code.
+- **Invite-Only Registration & Passwords:** Admins can require single-use, capped, or unlimited (`max_uses = 0`) invite codes during registration and configure SMTP-backed self-service password resets (`/forgot-password`, `/reset-password?token=...`).
+- **Poisoning-Resistant Email Links (next release):** Password-reset, email-verification, and notification links are built only from **Admin → Config → Public Site URL** or the `ORIGIN` environment variable — never from the request `Host` / `X-Forwarded-Host` headers. If neither is configured in production, WebNook refuses to send token-bearing emails (and logs a startup warning) instead of risking reset tokens being delivered to an attacker-controlled domain. Admin-initiated resets still return a manual link to the admin.
+- **Rate Limiting & Proxy Trust (next release):** Login, registration, password-reset, MFA, messaging, and guestbook endpoints are rate limited per client IP. `X-Forwarded-For` is only honoured when `TRUST_PROXY` is set, so clients connecting directly cannot rotate spoofed IPs to bypass limits.
+
+## Hardening Controls
+
+- **AST CSS Sandbox & HTML/URL Sanitization:** User-supplied custom CSS is parsed and rewritten using a `css-tree` AST sandbox scoped under `.nook-user-scope`, preserving safe custom properties (`--*` / `var()`) while blocking `@import`, `position: fixed`/`var()`, root/sibling selector escapes, and untrusted `url()` targets. Custom HTML cards, Markdown links/images, music embed URLs, notifications, and HTML emails are strictly sanitized (`sanitize-html`, DOMPurify, `isSafeUrl`, `escapeHtml`).
+- **Upload Magic-Byte Validation & Fail-Closed Media ACLs:** Media pipelines stage files with MIME-derived extensions, inspect file magic bytes (rejecting disguised HTML/scripts), limit concurrent `ffmpeg` jobs with timeouts, track uploads in an indexed `uploads` registry, and enforce owner/accepted-friend ACLs on `/uploads/:filename` (failing closed for unindexed disk files).
+- **SSRF, Tar-Slip, Role Guards & Non-Root Runtime:** External integration requests enforce IPv4/IPv6 private-network DNS checks, timeout limits, and redirect bounds. `.tar.gz` restores pre-scan every entry (strict `tar` listing) to block traversal, symlinks, and missing `webnook.db`, and perform atomic DB replacement outside open transactions. Sole administrators cannot self-demote or delete their accounts, and Docker containers run unprivileged as `node` (`uid 1000`).
 
 ---
 
-## Authentication, MFA & Password Recovery
-
-- **Persistent Auto-Generated `JWT_SECRET`:** When `JWT_SECRET` is omitted from environment variables, WebNook generates a cryptographically random 64-byte hex key on startup and persists it with restrictive file permissions (`0600`) at `DATA_DIR/.jwt_secret`. Bearer headers (`Authorization: Bearer <token>`) and HTTP cookies handle auth everywhere — query-string `?token=` authentication is disabled across downloads, media, and WebSockets.
-- **Passkeys (WebAuthn / FIDO2):** Sign in using hardware security keys or platform biometrics (`TouchID`, `FaceID`, `Windows Hello`) bound to `RP_ID` / `ORIGIN` (with automatic 5-minute TTL pruning of pending challenges).
-- **TOTP 2FA with Confirmed Disable:** Manage authenticator codes under **Account Settings**. Disabling TOTP 2FA (`POST /api/mfa/totp/disable`) requires confirming either your current account password or a valid 6-digit authenticator code.
-- **Self-Service Password Reset (`/forgot-password`, `/reset-password`):** Requires **SMTP** and canonical **Public Site URL** under **Admin → Config & System Suite**. Reset links never expose raw `reset_token` secrets in API JSON responses and expire after 1 hour or single use (`GET /api/auth/reset-password/validate`).
-
----
-
-## Input Sanitization, SSRF & Media Isolation
-
-- **Zero-Trust Content Sanitization:** Custom HTML cards (`sanitizeHtml`), custom CSS overrides (`sanitizeCss`), Markdown links/images (`isSafeUrl`), notification targets, and outbound HTML email templates strip dangerous elements, event handlers, `@import` rules, and non-HTTP(S) schemes.
-- **Strict Media Pipeline & Serving:**
-  - Image uploads (`PNG`, `JPG`, `WebP`, `GIF`, max `25 MB`) and audio uploads (`MP3`, `WAV`, `OGG`, `FLAC`, `M4A`, `AAC`, `OPUS`, `WEBM`, max `50 MB`) validate both MIME type and extension before disk write or `ffmpeg` processing.
-  - `/uploads/*` and `/branding/*` enforce strict path containment, verify active user status & Nook privacy/friendship visibility ACLs, and serve `X-Content-Type-Options: nosniff` alongside restrictive sandbox headers.
-- **SSRF & Archive Protection:** Outbound Spotify/Steam/TMDB requests enforce protocol validation, private/loopback IP blocking, short timeouts, and capped redirects/payload sizes. `.tar.gz` backup restores pre-scan entries before extraction to reject path traversal (`..`), absolute paths, and symbolic/hard links.
+*This page mirrors [`docs/Security-and-Authentication.md`](https://github.com/TylerHats/WebNook/blob/main/docs/Security-and-Authentication.md) in the main repository; edit it there first.*

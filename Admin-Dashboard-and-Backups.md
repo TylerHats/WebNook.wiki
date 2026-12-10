@@ -1,39 +1,27 @@
 # Admin Dashboard, Branding & Backups
 
-Administrators (`role === 'admin'`) manage platform branding, mail delivery, compliance policies, backups, third-party integrations, and user moderation from `/admin`.
+Administrators (`role === 'admin'`) can manage users, whitelabel branding, SMTP delivery, legal compliance, integrations, backups, and updates from `/admin`.
 
 | Admin Config, Legal & Backup Controls | User Accounts & Legal Acceptance Table |
 | :---: | :---: |
 | ![Admin Configuration & Backup Suite](images/admin-config.png) | ![Admin Users Table with Legal Version Status](images/admin-users-terms.png) |
 
+
+## Key Admin Tabs
+
+- **Metrics & Announcements:** View user, Nook, message, and storage statistics, scan or clean up unreferenced/unindexed disk uploads (`Orphan Scanner`), broadcast system announcements, or reply directly in private Bug Reports threads (`type = 'bug_reports'`).
+- **Users & Invites:**
+  - Inspect user status and accepted legal policy version (`v1.0`, `Outdated`, `Pending`), toggle admin roles (with sole-admin self-demote/delete protection), disable accounts, trigger password resets, revoke all active user sessions immediately, or delete accounts cleanly while preserving shared group chat avatars.
+  - Toggle **Invite-Only Registration** and generate expiring invite codes with custom labels, single-use/capped limits, or unlimited uses (`max_uses = 0`), plus copy invite links, revoke codes, or permanently delete them (`?hard=true`).
+- **Config & Feature Modules:**
+  - **Whitelabel Branding & Feature Toggles:** Customize **Application Name**, **Public Site URL**, custom logo, per-user **Media Storage Quota (MB)**, and **Storage Over-Provisioning Allowance (%)** (`media_overprovision_pct`, default `10%`, configurable `0–100%` — uploads entering the over-provisioning buffer succeed with red storage indicators and an over-quota warning, while uploads exceeding `quota × (1 + pct/100)` are blocked cleanly), plus toggles for optional **Friend Bulletins**, **Home Activity Feed**, and **Personal Media Library** modules.
+  - **SMTP Mail Engine:** Configure host, port, credentials, sender address, customizable **Email Footer Text** (`smtp_footer_text`, defaults to `Powered by WebNook` or leave blank to hide), TLS mode, optional self-signed certificate allowance, and test email delivery.
+  - **Password Complexity & Legal Policy Generators:** Configure password rules, operator/policy metadata, custom addenda, and policy version bumps.
+  - **Atomic Backup & Restore Suite:** Create on-demand or scheduled `.tar.gz` backups with configurable retention limits containing `webnook.db`, custom branding, and uploads. Cookie-authenticated downloads stream directly without query tokens; restores validate archives with strict `tar.Parser`, drain active DB handles, atomically swap `webnook.db`, disconnect active SSE clients, and run pending schema migrations cleanly.
+  - **Factory Reset / Wipe:** Full reset confirmation returning a test instance back to the OOBE setup wizard.
+- **Integrations:** Configure & test Spotify Client Credentials (Client ID & Client Secret — no OAuth callback URI needed), Steam Web API key, TMDB v3 API key, and Apple Music status.
+- **Channel-Aware Async Self-Updater:** Select `stable`, `beta`, or `alpha` release channels, check semver/commit updates, and apply updates asynchronously (`202 Accepted`) with live status/log polling and automatic `git reset --hard` + asset rebuild rollback on failure.
+
 ---
 
-## Compressed Backup & Safe Restore Lifecycle
-
-```mermaid
-flowchart LR
-  Trigger["Manual Click or Hourly/Daily/Weekly Schedule"] -->|"Create Compressed Backup (.tar.gz)"| Ckpt["Flush SQLite WAL Checkpoint"]
-  Ckpt --> Pack["Bundle webnook.db + branding/ + uploads/"]
-  Pack --> Prune["Enforce Configured Retention Limit"]
-  Prune --> Archive["Saved Archive (DATA_DIR/backups/*.tar.gz)"]
-  Archive -->|"Authenticated Bearer Download"| Local["Offsite Administrator Snapshot"]
-  Archive -->|"Pre-Validated Restore"| Scan["Verify No Traversal or Symlinks -> Unpack & Migrate"]
-```
-
----
-
-## Administration Tabs Reference
-
-- **System Metrics:** Monitor total users, active Nooks, direct/group messages, upload disk utilization, and host environment health.
-- **User Accounts & Announcements:**
-  - Broadcast global announcements or targeted direct notifications (with automatic email dispatch when SMTP is enabled) and respond in the private Bug Reports & Support channel.
-  - Inspect user **Terms** acceptance badges (`v1.1`, `v1.0 (Outdated)`, `Pending`), promote/demote roles, **Disable** / re-enable accounts (enforced immediately on existing JWT tokens and uploads), trigger **Reset Pass**, or delete accounts cleanly.
-- **Config & System Suite:**
-  - **Whitelabel Branding:** Update **Application Name**, **Public Site URL** (with one-click **Use Current Origin**), and upload a custom PNG/JPG/WebP/GIF logo used across the navbar, favicon, and PWA icons.
-  - **SMTP Mail Engine:** Configure host, port, TLS mode, credentials, sender address, optional **Allow Self-Signed TLS Certificates** toggle for homelab/local relays, and test dispatch.
-  - **Password Complexity Policy:** Enforce minimum length and uppercase/lowercase/number/special character requirements across setup, signup, and password resets.
-  - **Terms & Privacy Policy Generator:** Customize operator identity, legal email, jurisdiction, minimum age, optional custom addenda, and click **Publish New Policy Version & Re-Prompt Users**.
-  - **Compressed Backup & Schema-Aware Restore Suite:** Create on-demand `.tar.gz` archives or schedule automatic `hourly`, `daily`, or `weekly` backups with retention pruning (`3`, `5`, `10`, `20`, `50`, or unlimited). Downloads stream safely using `Authorization: Bearer` requests (never query tokens).
-  - **Factory Reset / Wipe:** Confirms full cleanup returning an instance back to the Setup Wizard (`/setup`).
-- **Integrations & API Keys:** Configure and test Spotify OAuth credentials, Steam Web API key, TMDB v3 API key, and Apple Music integration status.
-- **Self-Updater:** Switch between `stable`, `beta`, and `alpha` tracks with accurate semver tag comparison for both container deployments and git-based bare-metal installs.
+*This page mirrors [`docs/Admin-Dashboard-and-Backups.md`](https://github.com/TylerHats/WebNook/blob/main/docs/Admin-Dashboard-and-Backups.md) in the main repository; edit it there first.*

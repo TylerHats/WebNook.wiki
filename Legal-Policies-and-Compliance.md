@@ -1,44 +1,31 @@
 # Dynamic Legal Policies & Compliance
 
-WebNook includes a built-in dynamic legal document engine serving **Terms & Conditions** (`/terms`) and **Privacy Policy** (`/privacy`) pages tailored automatically to each instance's configuration, backed by mandatory signup and existing-user re-consent enforcement.
+WebNook ships with a built-in dynamic **Terms & Conditions** (`/terms`) and **Privacy Policy** (`/privacy`) engine tailored automatically for every self-hosted instance.
 
 | Dynamic Branded Policy View (`/privacy`) | Mandatory Non-Dismissible Gate Modal |
 | :---: | :---: |
 | ![Dynamic Privacy Policy Page](images/legal-dynamic-pages.png) | ![Mandatory Terms Acceptance Gate](images/legal-mandatory-gate.png) |
 
----
 
-## Mandatory Consent & Versioning Lifecycle
+## Dynamic Document Generation
 
-```mermaid
-flowchart TD
-  SignUp["New User Registration (/register)"] -->|"Checkbox + Preview Modal"| AcceptNew["POST /api/auth/register (accepted_terms: true)"]
-  LegacyOrBump["Existing User Logs In After Upgrade or Policy Bump"] --> CheckVer{"user.terms_accepted_version == current legal_version?"}
-  CheckVer -->|"Yes"| Allow["Full Platform Access Granted"]
-  CheckVer -->|"No"| Gate["Block Protected APIs (403 TERMS_ACCEPTANCE_REQUIRED) & Mount TermsAcceptanceGate"]
-  Gate --> Choice{"User Decision"}
-  Choice -->|"Accept & Continue"| Record["POST /api/auth/accept-terms -> Stamps Version & Timestamp"]
-  Record --> Allow
-  Choice -->|"Decline & Log Out"| Guest["Clear JWT & Cookie -> Redirect to / as Guest"]
-```
+`GET /api/legal/documents` generates structured sections in real time from your instance configuration:
+- **Branding & Canonical Identity:** Reflects `app_name`, `logo_url`, and `site_url`.
+- **Operator Metadata:** Uses your configured **Operator / Organization Name**, **Privacy & Legal Contact Email** (`mailto:` link), **Governing Jurisdiction**, and **Minimum Age Requirement** (default `13`).
+- **Active Integrations Disclosure:** Automatically documents only integrations currently enabled on your instance (e.g., SMTP email delivery, Spotify, TMDB, Steam, or local storage/backups).
+- **Custom Addenda:** Optional **Custom Terms Addendum** and **Custom Privacy Addendum** fields let instance owners append community rules or hosting region notes.
 
----
+## Mandatory Acceptance Gate & Versioning
 
-## Dynamic Per-Instance Generation (`GET /api/legal/documents`)
+- **Registration Requirement:** New users must confirm the instance minimum age and accept the active legal policy version (`accepted_terms: true`) before `POST /api/auth/register` creates an account. An inline preview modal lets users inspect both documents without losing form input.
+- **Existing User Gate:** When an existing install upgrades to `v3.4.0+` or an administrator clicks **Publish New Policy Version & Re-Prompt Users** (`POST /api/admin/legal/bump-version`), all other accounts with an outdated `terms_accepted_version` are blocked in both:
+  - **API Middleware:** Protected endpoints return `403 TERMS_ACCEPTANCE_REQUIRED` (exempting `/api/auth/me`, `/api/auth/accept-terms`, and `/api/auth/logout`).
+  - **UI Gate:** A non-dismissible full-screen `TermsAcceptanceGate` modal displays both documents, requires explicit checkbox consent for **Accept & Continue**, or allows **Decline & Log Out** which clears authentication and returns the visitor cleanly to `/` as a guest.
 
-Every time `/terms`, `/privacy`, registration previews, or the consent modal load, WebNook dynamically generates structured legal sections incorporating:
+## Admin Configuration
 
-1. **Instance Branding & URL:** Populates configured `app_name`, custom `logo_url`, and canonical `site_url` (with smart proxy-header detection if unset).
-2. **Operator & Compliance Metadata:** Displays **Operator / Organization Name**, clickable **Legal / Privacy Contact Email** (`mailto:`), **Governing Jurisdiction**, and **Minimum Age Requirement** (default `13+`).
-3. **Live Feature & Integration Disclosures:** Automatically includes sections only for features active on the server (e.g., local SQLite/filesystem storage, scheduled backups, SMTP email delivery, Spotify OAuth search, Steam API, TMDB search, Apple Music embeds).
-4. **Optional Custom Addenda:** Append community-specific guidelines via **Custom Terms Addendum** and hosting/retention disclosures via **Custom Privacy Addendum**.
+Manage all legal fields under **Admin → Config → Terms & Privacy Policy Generator**. Clicking **Publish New Policy Version & Re-Prompt Users** increments the active policy version (or accepts an explicit version string via API), stamps the current date, records the publishing admin's own acceptance so their dashboard remains uninterrupted, and re-prompts every other user on their next login or request.
 
 ---
 
-## Admin Controls & Version Publishing
-
-Configure all legal fields under **Admin → Config & System Suite → Terms & Privacy Policy Generator**:
-
-- **Save Legal Settings:** Updates operator details and custom addenda immediately across `/terms` and `/privacy`.
-- **Publish New Policy Version & Re-Prompt Users (`POST /api/admin/legal/bump-version`):** Atomically increments the instance policy version (e.g., `v1.0` → `v1.1`), stamps today's effective date, records the publishing admin's own consent so their session continues uninterrupted, and immediately requires all other users to accept the updated terms before accessing `/nook/*` editing, `/messages`, `/friends`, `/settings`, or `/admin`.
-- **Audit Per-User Status:** The **User Accounts** tab shows green current-version badges (`v1.1`), amber outdated badges (`v1.0 (Outdated)`), or `Pending` status per account.
+*This page mirrors [`docs/Legal-Policies-and-Compliance.md`](https://github.com/TylerHats/WebNook/blob/main/docs/Legal-Policies-and-Compliance.md) in the main repository; edit it there first.*
