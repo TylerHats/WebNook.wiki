@@ -1,8 +1,5 @@
 # Installation & Upgrading Guide
 
-> [!NOTE]
-> Items tagged **(next release)** describe security hardening added after **v3.7.2** (pending release) (`TRUST_PROXY`, trusted-only email links, Node.js 22 baseline). On v3.7.2 and earlier, `trust proxy` is fixed at `1` and email links may fall back to the request host, so set `ORIGIN` / Public Site URL now either way.
-
 ## Docker Compose (Recommended)
 
 | Setup Wizard (Step 1) | Welcome Home Screen |
@@ -119,7 +116,7 @@ server {
 ## Bare-Metal / Linux Local Install
 
 Requirements:
-- **Node.js 22 LTS or newer** *(next release; v3.7.2 runs on Node.js 18+)* and **npm** (Node.js 18 and 20 are end-of-life; current dependencies such as `tar` 8 require Node.js 22)
+- **Node.js 22 LTS or newer** and **npm** (Node.js 18 and 20 are end-of-life; current dependencies such as `tar` 8 require Node.js 22)
 - **ffmpeg** recommended on `PATH` for quality-82 WebP image optimization, H.264/AAC MP4 video transcoding + WebP poster generation, and 44.1 kHz MP3 audio transcoding (if omitted, validated uploads fall back cleanly when `ffmpeg` is absent).
 
 ```bash
@@ -138,7 +135,7 @@ npm start
 | `PORT` | `4000` | HTTP/HTTPS listener port |
 | `NODE_ENV` | `production` | Express runtime mode. Outside `production`, email links fall back to `http://localhost:PORT` when no public URL is configured |
 | `ORIGIN` | *(Recommended)* | Canonical public URL, e.g. `https://nook.example.com`. Allowed CORS/CSRF origin, default Passkey origin, and fallback base for **email links** when **Admin → Config → Public Site URL** is empty. With neither set, password-reset and verification emails are **not sent** (production) |
-| `TRUST_PROXY` **(next release)** | *(unset = off)* | Reverse-proxy trust for `X-Forwarded-For` / client IP. `1`/`2`… = number of proxy hops; or a comma list of proxy IPs/CIDRs or `loopback`, `uniquelocal`; `true` trusts every hop (not recommended). Leave unset when the port is exposed directly |
+| `TRUST_PROXY` | *(unset = off)* | Reverse-proxy trust for `X-Forwarded-For` / client IP. `1`/`2`… = number of proxy hops; or a comma list of proxy IPs/CIDRs or `loopback`, `uniquelocal`; `true` trusts every hop (not recommended). Leave unset when the port is exposed directly |
 | `RP_ID` | Host of `ORIGIN` / Public Site URL | WebAuthn Passkey Relying Party ID (domain name without port) |
 | `DATA_DIR` | `backend/data` (`/app/backend/data` in container) | Path storing `webnook.db`, `.jwt_secret`, `branding/`, and `backups/` |
 | `UPLOADS_DIR` | `backend/uploads` (`/app/backend/uploads` in container) | Path storing user uploads (avatars, banners, stickers, audio/video, media library) |
@@ -147,7 +144,7 @@ npm start
 | `SSL_CERT` / `SSL_KEY` | `DATA_DIR/cert.pem` / `DATA_DIR/key.pem` | TLS certificate & private key paths for direct HTTPS mode (HTTPS is enabled when both files exist) |
 | `GIT_COMMIT_HASH` | *(Optional)* | Commit shown by **Admin → Updates** when the runtime has no usable `.git` metadata (e.g. custom image builds); otherwise read via `git rev-parse` |
 
-### Reverse proxy checklist (next release)
+### Reverse proxy checklist
 
 1. Set `ORIGIN=https://your.domain` (or **Admin → Config → Public Site URL**).
 2. Set `TRUST_PROXY` to your hop count (usually `1`) or your proxy's address range.

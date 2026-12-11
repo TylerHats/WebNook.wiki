@@ -6,7 +6,7 @@
 
 ---
 
-## Key Capabilities (`v3.7.2`)
+## Key Capabilities (`v3.7.3`)
 
 | Area | Highlights | Guide |
 | :--- | :--- | :--- |
@@ -48,6 +48,6 @@ docker run -d \
   tylerhats/webnook:latest
 ```
 
-> Set `ORIGIN` to the public URL people use to reach your instance (password-reset and verification links are built from it or from **Admin → Config → Public Site URL**). Behind a reverse proxy, also set `TRUST_PROXY=1` *(next release)*. See [Installation & Upgrading](Installation-and-Upgrading#environment-variables-reference) for every variable.
+> Set `ORIGIN` to the public URL people use to reach your instance (password-reset and verification links are built from it or from **Admin → Config → Public Site URL**). Behind a reverse proxy, also set `TRUST_PROXY` (`1` for a single proxy hop, or the proxy's IP/CIDR). See [Installation & Upgrading](Installation-and-Upgrading#environment-variables-reference) for every variable.
 
 Then open `http://localhost:4000` in your browser to complete the 3-step Setup Wizard.

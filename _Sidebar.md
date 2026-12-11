@@ -1,4 +1,4 @@
-### WebNook Wiki (`v3.7.2`)
+### WebNook Wiki (`v3.7.3`)
 
 - **[🏠 Home](Home)**
 - **[🚀 Installation & Upgrading](Installation-and-Upgrading)**
@@ -13,6 +13,6 @@
 
 ### Links
 - [GitHub Repository](https://github.com/TylerHats/WebNook)
-- [v3.7.2 Release Notes](https://github.com/TylerHats/WebNook/releases/tag/v3.7.2)
+- [v3.7.3 Release Notes](https://github.com/TylerHats/WebNook/releases/tag/v3.7.3)
 - [Changelog](https://github.com/TylerHats/WebNook/blob/main/CHANGELOG.md)
 - [Docker Hub (`tylerhats/webnook`)](https://hub.docker.com/r/tylerhats/webnook)
